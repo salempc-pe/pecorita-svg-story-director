@@ -13,9 +13,9 @@ Combina un rig modular de personajes vectoriales (**18 emociones/caras, 10 peina
   - **10 peinados con cel-shading** (`CharacterHair.tsx`): `bob_cut`, `curly_bun`, `ponytail`, `long_wavy`, `short_side_part`, `spiky`, `messy_bangs`, `slick_back`, `buzz_cut`, `bald_clean`.
   - **8 vestuarios geométricos** (`CharacterOutfit.tsx`): `blazer_skirt`, `dress_tie`, `suit_tie`, `shirt_tie`, `knit_vest`, `hoodie`, `tshirt_casual`, `lab_coat`.
   - **10 poses articuladas** (`StoryCharacter.tsx`): `idle`, `hands_on_hips`, `arms_crossed`, `pointing`, `talking_gesture`, `walk`, `sitting`, `shocked_hands`, `facepalm`, `shrug` + accesorios (`glasses`, `round_glasses`, `earrings`).
-- **Fondos híbridos (`Backgrounds.tsx`):**
-  - **Por defecto:** Fondos *flat-vector* 2D a medida generados con Nano Banana (`references/style-and-ai-bg-guide.md`).
-  - **Backup automático 100% SVG:** `office_cubicles`, `meeting_room`, `office_hallway`, `cozy_cafe`, `home_living`, `city_street`.
+- **Fondos híbridos y extensibles (`Backgrounds.tsx` + `scripts/generate_bg.mjs`):**
+  - **Por defecto:** Fondos *flat-vector* 2D a medida generados con **Nano Banana** (nativo en Antigravity o vía `scripts/generate_bg.mjs` en Claude Code / Codex).
+  - **Backup automático + generación de nuevos SVG:** Incluye 6 fondos base 100% SVG (`office_cubicles`, `meeting_room`, `office_hallway`, `cozy_cafe`, `home_living`, `city_street`) y soporte `customBgSvg` para que el agente dibuje nuevos escenarios SVG a medida siguiendo la guía de estilo.
 - **Audio multi-voz y sincronización (`scripts/generate_tts.mjs`):**
   - **Azure Speech TTS por defecto** (`AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` en `.env`).
   - **Gemini TTS opcional** (`--provider gemini` con `GEMINI_API_KEY` en `.env`).
@@ -34,6 +34,7 @@ Combina un rig modular de personajes vectoriales (**18 emociones/caras, 10 peina
 ├── references/
 │   └── style-and-ai-bg-guide.md         # Guía de estilo visual y prompt Nano Banana
 ├── scripts/
+│   ├── generate_bg.mjs                  # Generador de fondos flat-vector (Nano Banana / Gemini)
 │   └── generate_tts.mjs                 # Generador multi-voz Azure / Gemini + timings.json
 └── templates/
     └── engine/                          # Librería React + TypeScript + SVG para Remotion
@@ -56,6 +57,12 @@ Clona este repositorio directamente en tu carpeta global de skills:
 ```bash
 # Antigravity (Windows)
 git clone https://github.com/salempc-pe/pecorita-svg-story-director.git "C:\Users\%USERNAME%\.gemini\config\skills\svg-story-director"
+
+# Claude Code (global en Windows)
+git clone https://github.com/salempc-pe/pecorita-svg-story-director.git "C:\Users\%USERNAME%\.claude\skills\svg-story-director"
+
+# Claude Code (solo en un proyecto)
+git clone https://github.com/salempc-pe/pecorita-svg-story-director.git ".claude/skills/svg-story-director"
 ```
 
 ### Variables de entorno (`.env` en tu proyecto)

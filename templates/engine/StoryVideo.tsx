@@ -244,6 +244,7 @@ const SceneRenderer: React.FC<{
         <SceneBackground
           bg={scene.bg}
           customBgSrc={scene.customBgSrc}
+          customBgSvg={scene.customBgSvg}
           timeOfDay={scene.timeOfDay}
         />
 

@@ -5,6 +5,7 @@ import { BackgroundId } from "./types";
 export interface SceneBackgroundProps {
   bg: BackgroundId;
   customBgSrc?: string;
+  customBgSvg?: React.ReactNode;
   timeOfDay?: "day" | "sunset" | "night";
 }
 
@@ -224,8 +225,13 @@ const CityStreetBg: React.FC<{ timeOfDay?: "day" | "sunset" | "night" }> = ({
 export const SceneBackground: React.FC<SceneBackgroundProps> = ({
   bg,
   customBgSrc,
+  customBgSvg,
   timeOfDay = "day",
 }) => {
+  if (bg === "custom" && customBgSvg) {
+    return <AbsoluteFill>{customBgSvg}</AbsoluteFill>;
+  }
+
   if (bg === "custom" && customBgSrc) {
     return (
       <AbsoluteFill>

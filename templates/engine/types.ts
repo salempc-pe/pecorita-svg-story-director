@@ -1,3 +1,5 @@
+import type React from "react";
+
 export type EmotionType =
   | "neutral"
   | "happy"
@@ -118,8 +120,10 @@ export interface StoryScene {
   startFrame: number;
   endFrame: number;
   bg: BackgroundId;
-  /** Used when bg === "custom" (path relative to remotion/public/) */
+  /** Used when bg === "custom" with a Nano Banana / AI image (path relative to remotion/public/) */
   customBgSrc?: string;
+  /** Optional custom inline pure-SVG background element when authoring a new SVG location */
+  customBgSvg?: React.ReactNode;
   timeOfDay?: "day" | "sunset" | "night";
   cameraZoomStart?: number;
   cameraZoomEnd?: number;

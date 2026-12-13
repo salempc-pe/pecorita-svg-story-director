@@ -35,15 +35,17 @@ Antes de escribir código, confirma en un solo mensaje breve:
 - Si el proyecto **ya tiene Remotion** (ej. `remotion/src/`), copia toda la carpeta `templates/engine/` de esta skill hacia `<proyecto>/remotion/src/svg-story/`.
 - Si el proyecto **no tiene Remotion**, inicializa uno (`npx create-video@latest` o estructura mínima `package.json` + `remotion`) y copia `templates/engine/` en `src/svg-story/`.
 
-### Paso 3 — Escenarios (Nano Banana por defecto + Respaldo SVG)
-1. **Por defecto (Nano Banana / `image-generator`):** Genera los fondos *flat-vector* 2D a medida para cada escena de la historia usando el prompt exacto de `references/style-and-ai-bg-guide.md` (trazos finos gris-carbón, paleta pastel desaturada, piso libre en el tercio inferior, cero personajes y cero texto). Guárdalos en `remotion/public/backgrounds/<escena>.jpg` y úsalos en la escena con `bg: "custom"` y `customBgSrc: "backgrounds/<escena>.jpg"`.
-2. **Respaldo automático (100% SVG en `Backgrounds.tsx`):** Si el generador de imágenes no está disponible, falla, o el usuario pide un borrador instantáneo sin generar imágenes, usa los 6 fondos vectoriales incluidos:
-   - `office_cubicles` (oficina con cubículos, monitores, archivadores, persianas, planta, techo)
-   - `meeting_room` (sala de juntas con pizarra y mesa)
-   - `office_hallway` (pasillo corporativo con reloj, puertas y dispensador)
-   - `cozy_cafe` (cafetería cálida junto a ventana)
-   - `home_living` (sala de casa con modo `day` / `night`)
-   - `city_street` (vereda urbana con fachadas pastel)
+### Paso 3 — Escenarios (Nano Banana por defecto + Respaldo / Creación de nuevos SVG)
+1. **Por defecto (Nano Banana):**
+   - En Antigravity: genera el fondo *flat-vector* 2D a medida con `image-generator` usando el prompt de `references/style-and-ai-bg-guide.md`.
+   - En **Claude Code / Codex / terminal**: ejecuta `scripts/generate_bg.mjs`:
+     ```powershell
+     node scripts/generate_bg.mjs --location "modern airport gate with panoramic windows" --out remotion/public/backgrounds/airport.jpg --ratio 9:16
+     ```
+   - Úsalo en la escena con `bg: "custom"` y `customBgSrc: "backgrounds/<escena>.jpg"`.
+2. **Respaldo automático o nuevos fondos 100% SVG:**
+   - **Kit incluido (`Backgrounds.tsx`):** `office_cubicles`, `meeting_room`, `office_hallway`, `cozy_cafe`, `home_living`, `city_street`.
+   - **Generar un fondo SVG nuevo a medida:** Si la historia pide una locación que no está en los 6 presets (ej. gimnasio, aeropuerto, hospital, boutique) y se necesita 100% SVG, **crea un nuevo componente `<svg width="1080" height="1920" viewBox="0 0 1080 1920">` siguiendo la guía de `references/style-and-ai-bg-guide.md`** (trazos finos `#3D444C` de `2.5–4px`, paleta pastel desaturada, techo/pared/mobiliario en los dos tercios superiores y piso despejado en el tercio inferior `y: 1120..1920`) y pásalo vía `bg: "custom"` + `customBgSvg={<MiNuevoFondoSvg />}` (o agrégalo al catálogo en `Backgrounds.tsx`).
 
 ### Paso 4 — Generar audio y timestamps
 Ejecuta `scripts/generate_tts.mjs` (o adapta el script al proyecto):
