@@ -1,0 +1,8 @@
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
+*.mp4
+*.wav
+*.mp3
