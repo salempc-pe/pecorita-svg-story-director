@@ -42,7 +42,13 @@ export type OutfitStyle =
   | "tshirt_casual"
   | "lab_coat";
 
-export type AccessoryType = "none" | "glasses" | "round_glasses" | "earrings";
+export type AccessoryType =
+  | "none"
+  | "glasses"
+  | "round_glasses"
+  | "sunglasses"
+  | "earrings"
+  | "hardhat";
 
 export type CharacterPose =
   | "idle"
@@ -56,6 +62,30 @@ export type CharacterPose =
   | "facepalm"
   | "shrug";
 
+export type PropType =
+  | "none"
+  | "phone"
+  | "coffee"
+  | "blueprints"
+  | "clipboard"
+  | "cash"
+  | "laptop"
+  | "hardhat_hold"
+  | "pointing_pen";
+
+export type ComicVfxType =
+  | "none"
+  | "shock_rays"
+  | "anger_cloud"
+  | "question_bang"
+  | "lightbulb"
+  | "sweat_burst"
+  | "heart_pop"
+  | "sparkle"
+  | "gloom_lines";
+
+export type CameraMode = "static" | "auto-speaker" | "dramatic-punch";
+
 export type BackgroundId =
   | "office_cubicles"
   | "meeting_room"
@@ -67,6 +97,8 @@ export type BackgroundId =
 
 export type CaptionPreset = "viral-pov" | "brand-clean";
 
+export type ViralCaptionStyle = "chunk-highlight" | "single-word";
+
 export interface CharacterConfig {
   id: string;
   name: string;
@@ -76,9 +108,17 @@ export interface CharacterConfig {
   outfit: OutfitStyle;
   primaryColor: string;
   accentColor: string;
+  /** Optional trouser/pants fill (defaults to dark slate #2B3340) */
+  pantsColor?: string;
+  /** Optional shoe fill (defaults to #22262E) */
+  shoeColor?: string;
+  /** Optional head fill (defaults to iconic white #FFFFFF) */
+  headColor?: string;
   accessory?: AccessoryType;
   scale?: number;
   voice?: string; // e.g. Azure "es-PE-CamilaNeural"
+  /** Artisanal 8fps hand-drawn line boil toggle (defaults to project.lineBoil ?? true) */
+  lineBoil?: boolean;
 }
 
 export interface CharacterPlacement {
@@ -91,6 +131,10 @@ export interface CharacterPlacement {
   pose: CharacterPose;
   emotion: EmotionType;
   scale?: number;
+  /** Optional handheld vector prop */
+  prop?: PropType;
+  /** Optional comic reaction VFX around head */
+  vfx?: ComicVfxType;
 }
 
 export interface WordTiming {
@@ -109,6 +153,16 @@ export interface DialogueLine {
   speakerEmotion?: EmotionType;
   /** Optional override pose for speaker during this line */
   speakerPose?: CharacterPose;
+  /** Optional override handheld prop for speaker during this line */
+  speakerProp?: PropType;
+  /** Optional override comic VFX for speaker during this line */
+  speakerVfx?: ComicVfxType;
+  /** Optional camera framing override for this line */
+  cameraFocus?: "wide" | "speaker" | "closeup";
+  /** Optional comic speed-lines burst behind characters during punchlines */
+  speedLines?: boolean;
+  /** Optional impact words highlighted in red/accent in Viral POV captions */
+  highlightWords?: string[];
   /** Optional audio clip path relative to remotion/public/ */
   audioSrc?: string;
   /** Optional word-level timings for TikTok-style pop captions */
@@ -125,6 +179,8 @@ export interface StoryScene {
   /** Optional custom inline pure-SVG background element when authoring a new SVG location */
   customBgSvg?: React.ReactNode;
   timeOfDay?: "day" | "sunset" | "night";
+  /** Dynamic camera behavior (default "auto-speaker") */
+  cameraMode?: CameraMode;
   cameraZoomStart?: number;
   cameraZoomEnd?: number;
   cameraPanXStart?: number;
@@ -138,7 +194,13 @@ export interface StoryProject {
   durationInFrames: number;
   povHeader?: string;
   captionPreset: CaptionPreset;
+  /** Viral POV subtitle layout: "chunk-highlight" (2-3 word chunks, default) or "single-word" */
+  captionStyle?: ViralCaptionStyle;
+  /** Active word highlight color in Viral POV v2 (default "#FFE135") */
+  highlightColor?: string;
   brandCaptionColor?: string;
+  /** Global toggle for 8fps artisanal hand-drawn line boil (default true) */
+  lineBoil?: boolean;
   masterAudioSrc?: string;
   bgmSrc?: string;
   bgmVolume?: number;

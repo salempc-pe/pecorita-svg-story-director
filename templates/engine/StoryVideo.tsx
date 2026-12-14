@@ -9,9 +9,10 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { StoryProject } from "./types";
+import { ComicVfxType, DialogueLine, StoryProject, WordTiming } from "./types";
 import { SceneBackground } from "./Backgrounds";
 import { StoryCharacter } from "./StoryCharacter";
+import { SpeedLinesOverlay } from "./PropsAndVfx";
 
 export interface StoryVideoProps {
   project: StoryProject;
@@ -35,13 +36,14 @@ const PovHeaderCard: React.FC<{ text: string }> = ({ text }) => (
         backgroundColor: "rgba(255, 255, 255, 0.96)",
         color: "#111111",
         fontFamily: "'Montserrat', 'Inter', system-ui, sans-serif",
-        fontSize: 46,
+        fontSize: 44,
         fontWeight: 800,
         lineHeight: 1.2,
         textAlign: "center",
         padding: "18px 30px",
         borderRadius: 22,
-        boxShadow: "0 8px 26px rgba(0,0,0,0.16)",
+        border: "4px solid #181A1F",
+        boxShadow: "0 8px 0 rgba(24,26,31,0.22)",
         whiteSpace: "pre-line",
       }}
     >
@@ -50,7 +52,37 @@ const PovHeaderCard: React.FC<{ text: string }> = ({ text }) => (
   </div>
 );
 
-/* Captions supporting both Viral POV word-pop & Brand Clean presets */
+/** Groups word timings into crisp 2-3 word readable chunks (max ~17 chars) */
+function groupWordsIntoChunks(words: WordTiming[]): WordTiming[][] {
+  const chunks: WordTiming[][] = [];
+  let current: WordTiming[] = [];
+  let charCount = 0;
+
+  for (const w of words) {
+    const cleanLen = w.word.length;
+    const wouldOverflow =
+      current.length >= 3 || (current.length >= 1 && charCount + cleanLen + 1 > 17);
+    if (wouldOverflow) {
+      chunks.push(current);
+      current = [w];
+      charCount = cleanLen;
+    } else {
+      current.push(w);
+      charCount += (current.length > 1 ? 1 : 0) + cleanLen;
+    }
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+const normalizeWord = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+
+/* Captions supporting Viral POV v2 (chunk-highlight), single-word, and Brand Clean */
 const StoryCaptions: React.FC<{ project: StoryProject }> = ({ project }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -61,15 +93,125 @@ const StoryCaptions: React.FC<{ project: StoryProject }> = ({ project }) => {
   if (!activeLine) return null;
 
   if (project.captionPreset === "viral-pov") {
-    // Word-by-word pop if words[] exist, else fallback to bold phrase
+    const captionStyle = project.captionStyle ?? "chunk-highlight";
+    const activeColor = project.highlightColor ?? "#FFE135";
+    const impactSet = new Set(
+      (activeLine.highlightWords ?? []).map(normalizeWord)
+    );
+
+    // Viral POV v2: 2-3 word chunks with active-word highlight + spring pop
+    if (
+      captionStyle === "chunk-highlight" &&
+      activeLine.words &&
+      activeLine.words.length > 0
+    ) {
+      const chunks = groupWordsIntoChunks(activeLine.words);
+      let activeChunkIdx = chunks.findIndex((chunk) => {
+        const first = chunk[0];
+        const last = chunk[chunk.length - 1];
+        return frame >= first.startFrame && frame < last.endFrame;
+      });
+      if (activeChunkIdx === -1) {
+        // Bridge tiny gaps between words by picking the latest started chunk
+        for (let i = chunks.length - 1; i >= 0; i--) {
+          if (frame >= chunks[i][0].startFrame) {
+            activeChunkIdx = i;
+            break;
+          }
+        }
+        if (activeChunkIdx === -1) activeChunkIdx = 0;
+      }
+
+      const chunk = chunks[activeChunkIdx];
+      const chunkStart = chunk[0].startFrame;
+      const chunkPop = spring({
+        frame: Math.max(0, frame - chunkStart),
+        fps,
+        config: { damping: 14, stiffness: 300, mass: 0.45 },
+      });
+      const containerScale = interpolate(chunkPop, [0, 1], [0.88, 1]);
+
+      return (
+        <div
+          style={{
+            position: "absolute",
+            bottom: 350,
+            left: 48,
+            right: 48,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+            transform: `scale(${containerScale})`,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              gap: "16px 32px",
+              maxWidth: 960,
+            }}
+          >
+            {chunk.map((w, idx) => {
+              const isCurrent = frame >= w.startFrame && frame < w.endFrame;
+              const isImpact = impactSet.has(normalizeWord(w.word));
+              const wordPop = isCurrent
+                ? interpolate(
+                    spring({
+                      frame: Math.max(0, frame - w.startFrame),
+                      fps,
+                      config: { damping: 12, stiffness: 320, mass: 0.4 },
+                    }),
+                    [0, 1],
+                    [1.0, 1.12]
+                  )
+                : 1;
+
+              const color = isImpact
+                ? "#FF4D4D"
+                : isCurrent
+                  ? activeColor
+                  : "#FFFFFF";
+
+              return (
+                <span
+                  key={`${w.startFrame}-${idx}`}
+                  style={{
+                    display: "inline-block",
+                    fontFamily: "'Montserrat', 'Arial Black', system-ui, sans-serif",
+                    fontSize: 70,
+                    fontWeight: 900,
+                    color,
+                    lineHeight: 1.08,
+                    letterSpacing: "-0.01em",
+                    WebkitTextStroke: "10px #14161B",
+                    paintOrder: "stroke fill",
+                    textShadow: "0 8px 20px rgba(0,0,0,0.65)",
+                    transform: `scale(${wordPop})`,
+                  }}
+                >
+                  {w.word.toUpperCase()}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // Fallback / classic single-word pop
     const activeWord = activeLine.words?.find(
       (w) => frame >= w.startFrame && frame < w.endFrame
     );
-    const displayText = activeWord ? activeWord.word.toUpperCase() : activeLine.text;
-    const localFrame = frame - (activeWord ? activeWord.startFrame : activeLine.startFrame);
+    const displayText = activeWord
+      ? activeWord.word.toUpperCase()
+      : activeLine.text;
+    const localFrame =
+      frame - (activeWord ? activeWord.startFrame : activeLine.startFrame);
 
     const pop = spring({
-      frame: localFrame,
+      frame: Math.max(0, localFrame),
       fps,
       config: { damping: 14, stiffness: 280, mass: 0.45 },
     });
@@ -93,10 +235,10 @@ const StoryCaptions: React.FC<{ project: StoryProject }> = ({ project }) => {
             fontFamily: "'Montserrat', 'Arial Black', system-ui, sans-serif",
             fontSize: activeWord ? 82 : 56,
             fontWeight: 900,
-            color: "#FFFFFF",
+            color: activeWord ? activeColor : "#FFFFFF",
             textAlign: "center",
             lineHeight: 1.1,
-            WebkitTextStroke: "4px #111111",
+            WebkitTextStroke: "10px #14161B",
             paintOrder: "stroke fill",
             textShadow: "0 6px 18px rgba(0,0,0,0.65)",
           }}
@@ -109,7 +251,9 @@ const StoryCaptions: React.FC<{ project: StoryProject }> = ({ project }) => {
 
   // Brand Clean preset (no boxes, soft drop shadow)
   const localFrame = frame - activeLine.startFrame;
-  const opacity = interpolate(localFrame, [0, 5], [0, 1], { extrapolateRight: "clamp" });
+  const opacity = interpolate(localFrame, [0, 5], [0, 1], {
+    extrapolateRight: "clamp",
+  });
 
   return (
     <div
@@ -133,7 +277,8 @@ const StoryCaptions: React.FC<{ project: StoryProject }> = ({ project }) => {
           textAlign: "center",
           lineHeight: 1.14,
           whiteSpace: "pre-line",
-          textShadow: "0 4px 18px rgba(15,10,6,0.92), 0 2px 4px rgba(0,0,0,0.95)",
+          textShadow:
+            "0 4px 18px rgba(15,10,6,0.92), 0 2px 4px rgba(0,0,0,0.95)",
         }}
       >
         {activeLine.text}
@@ -183,13 +328,15 @@ export const StoryVideo: React.FC<StoryVideoProps> = ({ project }) => {
       {project.scenes.map((scene) => {
         const dur = Math.max(1, scene.endFrame - scene.startFrame);
         return (
-          <Sequence key={scene.id} from={scene.startFrame} durationInFrames={dur}>
+          <Sequence
+            key={scene.id}
+            from={scene.startFrame}
+            durationInFrames={dur}
+          >
             <SceneRenderer
               scene={scene}
               project={project}
-              activeSpeakerId={activeLine?.speakerId}
-              activeSpeakerEmotion={activeLine?.speakerEmotion}
-              activeSpeakerPose={activeLine?.speakerPose}
+              activeLine={activeLine}
             />
           </Sequence>
         );
@@ -204,41 +351,78 @@ export const StoryVideo: React.FC<StoryVideoProps> = ({ project }) => {
   );
 };
 
+const INTENSE_EMOTIONS = new Set(["shocked", "furious", "angry", "scared"]);
+
 const SceneRenderer: React.FC<{
   scene: StoryProject["scenes"][number];
   project: StoryProject;
-  activeSpeakerId?: string;
-  activeSpeakerEmotion?: StoryProject["lines"][number]["speakerEmotion"];
-  activeSpeakerPose?: StoryProject["lines"][number]["speakerPose"];
-}> = ({
-  scene,
-  project,
-  activeSpeakerId,
-  activeSpeakerEmotion,
-  activeSpeakerPose,
-}) => {
+  activeLine?: DialogueLine;
+}> = ({ scene, project, activeLine }) => {
   const localFrame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const dur = Math.max(1, scene.endFrame - scene.startFrame);
+  const globalFrame = scene.startFrame + localFrame;
 
-  const zoom = interpolate(
+  const baseZoom = interpolate(
     localFrame,
     [0, dur],
     [scene.cameraZoomStart ?? 1.0, scene.cameraZoomEnd ?? 1.04],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
-  const panX = interpolate(
+  const basePanX = interpolate(
     localFrame,
     [0, dur],
     [scene.cameraPanXStart ?? 0, scene.cameraPanXEnd ?? 0],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
 
+  // Dynamic Camera (auto-speaker punch-in & dramatic close-up)
+  const cameraMode = scene.cameraMode ?? "auto-speaker";
+  let targetZoom = baseZoom;
+  let targetPanX = basePanX;
+  let targetPanY = 0;
+
+  if (cameraMode !== "static" && activeLine?.speakerId) {
+    const speakerPlacement = scene.characters.find(
+      (c) => c.characterId === activeLine.speakerId
+    );
+    if (speakerPlacement && activeLine.cameraFocus !== "wide") {
+      const speakerEmotion =
+        activeLine.speakerEmotion ?? speakerPlacement.emotion;
+      const isIntense =
+        activeLine.cameraFocus === "closeup" ||
+        (cameraMode === "dramatic-punch" && INTENSE_EMOTIONS.has(speakerEmotion)) ||
+        (cameraMode === "auto-speaker" &&
+          (speakerEmotion === "shocked" || speakerEmotion === "furious"));
+
+      const lineProgress = spring({
+        frame: Math.max(0, globalFrame - activeLine.startFrame),
+        fps,
+        config: { damping: 18, stiffness: 120, mass: 0.7 },
+      });
+
+      const desiredZoom = isIntense ? 1.22 : 1.1;
+      // Pan gently toward speaker X (clamped so background edges never show)
+      const offsetFromCenter = 540 - speakerPlacement.x;
+      const maxPan = (desiredZoom - 1) * 480;
+      const desiredPanX = Math.max(
+        -maxPan,
+        Math.min(maxPan, offsetFromCenter * 0.42)
+      );
+      const desiredPanY = isIntense ? 36 : 12;
+
+      targetZoom = interpolate(lineProgress, [0, 1], [baseZoom, desiredZoom]);
+      targetPanX = interpolate(lineProgress, [0, 1], [basePanX, desiredPanX]);
+      targetPanY = interpolate(lineProgress, [0, 1], [0, desiredPanY]);
+    }
+  }
+
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
       <AbsoluteFill
         style={{
-          transform: `translateX(${panX}px) scale(${zoom})`,
-          transformOrigin: "50% 55%",
+          transform: `translate(${targetPanX}px, ${targetPanY}px) scale(${targetZoom})`,
+          transformOrigin: "50% 56%",
         }}
       >
         <SceneBackground
@@ -248,6 +432,9 @@ const SceneRenderer: React.FC<{
           timeOfDay={scene.timeOfDay}
         />
 
+        {/* Optional full-screen comic speed lines on punchline */}
+        {activeLine?.speedLines && <SpeedLinesOverlay frame={globalFrame} />}
+
         {/* Cast */}
         {scene.characters.map((placement) => {
           const charCfg = project.characters.find(
@@ -255,15 +442,30 @@ const SceneRenderer: React.FC<{
           );
           if (!charCfg) return null;
 
-          const isSpeaking = activeSpeakerId === placement.characterId;
+          const isSpeaking = activeLine?.speakerId === placement.characterId;
           const emotion =
-            isSpeaking && activeSpeakerEmotion
-              ? activeSpeakerEmotion
+            isSpeaking && activeLine?.speakerEmotion
+              ? activeLine.speakerEmotion
               : placement.emotion;
           const pose =
-            isSpeaking && activeSpeakerPose
-              ? activeSpeakerPose
+            isSpeaking && activeLine?.speakerPose
+              ? activeLine.speakerPose
               : placement.pose;
+          const prop =
+            isSpeaking && activeLine?.speakerProp !== undefined
+              ? activeLine.speakerProp
+              : placement.prop;
+
+          // Explicit VFX takes precedence; auto-adds comic flair for furious/shocked if unspecified
+          let vfx: ComicVfxType | undefined =
+            isSpeaking && activeLine?.speakerVfx !== undefined
+              ? activeLine.speakerVfx
+              : placement.vfx;
+          if (vfx === undefined) {
+            if (emotion === "furious") vfx = "anger_cloud";
+            else if (emotion === "shocked") vfx = "shock_rays";
+          }
+
           const scale = placement.scale ?? 1.25;
           const floorY = placement.y ?? 1550;
 
@@ -284,6 +486,9 @@ const SceneRenderer: React.FC<{
                 facing={placement.facing ?? "right"}
                 scale={scale}
                 isSpeaking={isSpeaking}
+                prop={prop}
+                vfx={vfx}
+                lineBoil={charCfg.lineBoil ?? project.lineBoil ?? true}
               />
             </div>
           );
